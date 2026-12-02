@@ -1,5 +1,13 @@
 # BelvoirCare Ltd — Website
 
+[![CI](https://github.com/adrianeyre/belvoircare/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adrianeyre/belvoircare/actions/workflows/ci.yml?query=branch%3Amain)
+[![Coverage](https://codecov.io/gh/adrianeyre/belvoircare/graph/badge.svg?branch=main)](https://codecov.io/gh/adrianeyre/belvoircare)
+[![Pages](https://github.com/adrianeyre/belvoircare/actions/workflows/pages/pages-build-deployment/badge.svg?branch=main)](https://github.com/adrianeyre/belvoircare/actions/workflows/pages/pages-build-deployment)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Fbelvoircare.com&label=belvoircare.com)](https://belvoircare.com)
+[![WCAG 2.2 AA](https://img.shields.io/badge/WCAG-2.2%20AA-005A9C)](#accessibility-notes-for-future-edits)
+[![Node](https://img.shields.io/badge/node-%3E%3D26-339933?logo=node.js&logoColor=white)](package.json)
+[![pnpm](https://img.shields.io/badge/pnpm-%3E%3D12-F69220?logo=pnpm&logoColor=white)](package.json)
+
 A professional, single-page marketing website for **BelvoirCare Ltd**, providers of bespoke
 event medical cover across the UK since 2012.
 
@@ -21,7 +29,8 @@ event medical cover across the UK since 2012.
 - **Legal pages as dialogs** — the footer opens the Privacy Policy, Terms & Conditions, Cookie
   Policy and Accessibility statement. Dialogs can link to one another; focus still returns to the
   original trigger when the last one closes.
-- **No build step / no dependencies** — plain HTML, CSS and vanilla JS. Fonts from Google Fonts.
+- **No build step / no runtime dependencies** — plain HTML, CSS and vanilla JS. Fonts from Google
+  Fonts. Node and pnpm are only needed to lint and test it (see [Development](#development)).
 - The contact form composes a pre-filled email to `events@belvoircare.com` (no backend required).
 
 ## Structure
@@ -32,6 +41,9 @@ assets/
   styles.css        # design tokens, theming, layout, animations
   script.js         # theme, nav, scroll reveal, counters, scrollspy, form, dialogs, carousels
   favicon.svg       # brand mark
+test/               # Vitest unit tests: script.js run against index.html in jsdom
+e2e/                # Playwright tests: the page, its assets and axe-core WCAG 2.2 AA checks
+.github/workflows/  # CI (lint, unit tests + coverage, end-to-end), all jobs in parallel
 ```
 
 ### Accessibility notes for future edits
@@ -66,9 +78,26 @@ that calls the Graph API and regenerates the cards.)*
 It's a static site — just open `index.html`, or serve it:
 
 ```bash
-python3 -m http.server 8000
-# then visit http://localhost:8000
+pnpm serve
+# then visit http://localhost:4319
 ```
+
+## Development
+
+You need Node **26** or later and pnpm **12** or later (pinned in `package.json`).
+
+```bash
+pnpm install
+pnpm lint                 # ESLint, Stylelint and html-validate
+pnpm test --coverage      # Vitest unit tests for assets/script.js, with coverage
+pnpm exec playwright install chromium
+pnpm e2e                  # Playwright: smoke tests and axe-core WCAG 2.2 AA in both themes
+```
+
+**CI** (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`. Each check
+is its own job, and the browser tests are sharded, so everything runs side by side and a run takes
+a couple of minutes: three lint jobs, the unit tests (coverage goes to Codecov), and three
+end-to-end shards. Require the **CI passed** check, which waits for all of them.
 
 ## Deploy
 

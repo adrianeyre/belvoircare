@@ -17,7 +17,7 @@
   var mql = window.matchMedia('(prefers-color-scheme: dark)');
 
   function getPref() {
-    try { return localStorage.getItem(THEME_KEY) || 'system'; } catch (e) { return 'system'; }
+    try { return localStorage.getItem(THEME_KEY) || 'system'; } catch { return 'system'; }
   }
   function resolve(pref) {
     return pref === 'system' ? (mql.matches ? 'dark' : 'light') : pref;
@@ -34,7 +34,7 @@
   if (toggle) {
     toggle.addEventListener('click', function () {
       var next = modes[(modes.indexOf(getPref()) + 1) % modes.length];
-      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+      try { localStorage.setItem(THEME_KEY, next); } catch { /* storage unavailable (private mode, blocked) */ }
       applyTheme(next);
     });
   }
@@ -174,6 +174,9 @@
   if (form) {
     var successEl = form.querySelector('.form-success');
     var submitBtn = form.querySelector('.form-submit');
+    // The named controls, looked up explicitly: `form.name` would otherwise be
+    // the form's own name attribute wherever named controls do not shadow it.
+    function control(n) { return form.elements.namedItem(n); }
 
     function setError(name, msg) {
       var field = form.querySelector('[name="' + name + '"]').closest('.field');
@@ -193,19 +196,19 @@
 
     function validate() {
       var ok = true, firstBad = null;
-      var name = form.name.value.trim();
-      var email = form.email.value.trim();
-      var message = form.message.value.trim();
+      var name = control('name').value.trim();
+      var email = control('email').value.trim();
+      var message = control('message').value.trim();
       var emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-      if (!name) { setError('name', 'Please enter your name.'); ok = false; firstBad = firstBad || form.name; }
+      if (!name) { setError('name', 'Please enter your name.'); ok = false; firstBad = firstBad || control('name'); }
       else setError('name', '');
 
-      if (!email) { setError('email', 'Please enter your email.'); ok = false; firstBad = firstBad || form.email; }
-      else if (!emailRe.test(email)) { setError('email', 'Please enter a valid email address.'); ok = false; firstBad = firstBad || form.email; }
+      if (!email) { setError('email', 'Please enter your email.'); ok = false; firstBad = firstBad || control('email'); }
+      else if (!emailRe.test(email)) { setError('email', 'Please enter a valid email address.'); ok = false; firstBad = firstBad || control('email'); }
       else setError('email', '');
 
-      if (!message) { setError('message', 'Please add a few details about your event.'); ok = false; firstBad = firstBad || form.message; }
+      if (!message) { setError('message', 'Please add a few details about your event.'); ok = false; firstBad = firstBad || control('message'); }
       else setError('message', '');
 
       if (firstBad) firstBad.focus();
@@ -214,8 +217,8 @@
 
     // validate on blur (not keystroke)
     ['name', 'email', 'message'].forEach(function (n) {
-      form[n].addEventListener('blur', function () {
-        var v = form[n].value.trim();
+      control(n).addEventListener('blur', function () {
+        var v = control(n).value.trim();
         if (n === 'email' && v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) setError('email', 'Please enter a valid email address.');
         else if (!v) { /* leave until submit */ }
         else setError(n, '');
@@ -231,16 +234,16 @@
       submitBtn.disabled = true;
 
       // Compose a mailto so the enquiry reaches the team without a backend
-      var subject = 'Event medical cover enquiry — ' + (form.name.value.trim());
+      var subject = 'Event medical cover enquiry — ' + (control('name').value.trim());
       var bodyLines = [
-        'Name: ' + form.name.value.trim(),
-        'Email: ' + form.email.value.trim(),
-        'Phone: ' + (form.phone.value.trim() || '—'),
-        'Event type: ' + (form.eventType.value.trim() || '—'),
-        'Event date(s): ' + (form.eventDate.value.trim() || '—'),
+        'Name: ' + control('name').value.trim(),
+        'Email: ' + control('email').value.trim(),
+        'Phone: ' + (control('phone').value.trim() || '—'),
+        'Event type: ' + (control('eventType').value.trim() || '—'),
+        'Event date(s): ' + (control('eventDate').value.trim() || '—'),
         '',
         'Details:',
-        form.message.value.trim()
+        control('message').value.trim()
       ];
       var href = 'mailto:events@belvoircare.com'
         + '?subject=' + encodeURIComponent(subject)
@@ -262,7 +265,7 @@
   var acceptBtn = document.getElementById('cookieAccept');
 
   function consentStored() {
-    try { return !!localStorage.getItem(CONSENT_KEY); } catch (e) { return false; }
+    try { return !!localStorage.getItem(CONSENT_KEY); } catch { return false; }
   }
   // Reserve page space equal to the banner so it never sits entirely on top of
   // a focused control at the bottom of the document (WCAG 2.2 — 2.4.11).
@@ -290,7 +293,7 @@
     else { banner.addEventListener('transitionend', done); setTimeout(done, 600); }
   }
   function acceptConsent() {
-    try { localStorage.setItem(CONSENT_KEY, 'accepted'); } catch (e) {}
+    try { localStorage.setItem(CONSENT_KEY, 'accepted'); } catch { /* storage unavailable (private mode, blocked) */ }
     hideBanner();
   }
 
@@ -548,7 +551,7 @@
       e.preventDefault(); // suppress native image drag / text selection so the drag scrolls
       dragging = true; startX = e.clientX; startLeft = vp.scrollLeft;
       vp.classList.add('dragging');
-      try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+      try { vp.setPointerCapture(e.pointerId); } catch { /* pointer already released */ }
     });
     vp.addEventListener('pointermove', function (e) {
       if (!dragging) return;
@@ -565,7 +568,7 @@
       if (!dragging) return;
       dragging = false;
       vp.classList.remove('dragging');
-      try { vp.releasePointerCapture(e.pointerId); } catch (_) {}
+      try { vp.releasePointerCapture(e.pointerId); } catch { /* pointer already released */ }
       userUntil = Date.now() + 1200;
     }
     vp.addEventListener('pointerup', endDrag);
