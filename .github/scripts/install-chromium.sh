@@ -2,6 +2,14 @@
 # Installs Playwright's headless Chromium and the system packages it needs,
 # for CI's end-to-end jobs.
 #
+# GitHub's Ubuntu runners come with Google Chrome, so the libraries Chromium
+# needs are normally there already: the browser alone is downloaded (from
+# Playwright's CDN, and cached by the workflow) and launched once to prove
+# it. Only when that launch fails are the system packages installed with apt,
+# because the Ubuntu mirror a runner is given is sometimes very slow: 22 MB,
+# mostly CJK and Thai fonts this English-only site never uses, once took
+# over two and a half minutes.
+#
 # `playwright install --with-deps` runs `apt-get update` and then installs
 # fonts and libraries, several of them from Ubuntu's universe component. Now
 # and then a hosted runner's update never reaches the Ubuntu archive, so the
@@ -16,6 +24,20 @@ set -uo pipefail
 
 attempts=3
 debs="$HOME/.cache/apt-debs"
+
+launches() {
+  node --input-type=module -e "
+    import { chromium } from '@playwright/test';
+    const browser = await chromium.launch();
+    await browser.close();
+  "
+}
+
+if pnpm exec playwright install --only-shell chromium && launches; then
+  echo "Chromium launches with the runner's own libraries; no system packages needed."
+  exit 0
+fi
+echo "Chromium needs system packages; installing them."
 
 if compgen -G "$debs/*.deb" >/dev/null; then
   echo "Reusing $(ls "$debs"/*.deb | wc -l) cached packages."
